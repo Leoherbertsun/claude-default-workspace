@@ -40,6 +40,7 @@ See `schema.sql`. Highlights:
 | `document_categories` | many-to-many doc ↔ category |
 | `document_attributes` | free-form key/value pairs (future-proof against new fields) |
 | `document_links` | cross-refs (supersedes / superseded_by / references / related) |
+| `document_pdfs` | every PDF link found on the page (primary + revisions / amendments) |
 
 ## Sample queries
 

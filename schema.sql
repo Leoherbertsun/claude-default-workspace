@@ -94,3 +94,11 @@ CREATE TABLE IF NOT EXISTS document_links (
     relation        TEXT NOT NULL,  -- supersedes | superseded_by | references | related
     PRIMARY KEY (src_document_id, dst_doc_number, relation)
 );
+
+-- Every PDF link found on a detail page (covers revision history, amendments).
+CREATE TABLE IF NOT EXISTS document_pdfs (
+    document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    pdf_url     TEXT NOT NULL,
+    label       TEXT,    -- anchor text, e.g. "MIL-STD-810H (2019)" or "Change 1"
+    PRIMARY KEY (document_id, pdf_url)
+);

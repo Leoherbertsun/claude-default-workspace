@@ -191,6 +191,7 @@ class ParsedDoc:
     categories: list[str] = field(default_factory=list)
     attributes: dict[str, str] = field(default_factory=dict)
     links: list[tuple[str, str]] = field(default_factory=list)  # (relation, doc_number)
+    pdfs: list[tuple[str, str]] = field(default_factory=list)   # (pdf_url, label)
 
 
 def in_scope(url: str) -> bool:
@@ -314,10 +315,17 @@ def parse_detail(html: str, url: str) -> ParsedDoc:
     crumbs = soup.select("nav.breadcrumb a, .breadcrumb a, #breadcrumbs a")
     doc.categories = [c.get_text(" ", strip=True) for c in crumbs if c.get_text(strip=True)]
 
-    # PDF link
-    pdf = soup.find("a", href=re.compile(r"\.pdf($|\?)", re.I))
-    if pdf:
-        doc.pdf_url = normalize(pdf["href"], url)
+    # PDF links: capture every .pdf anchor (primary + amendments/revisions).
+    seen_pdfs: set[str] = set()
+    for a in soup.find_all("a", href=re.compile(r"\.pdf($|\?)", re.I)):
+        pdf_url = normalize(a["href"], url)
+        if pdf_url in seen_pdfs:
+            continue
+        seen_pdfs.add(pdf_url)
+        label = " ".join(a.get_text(" ", strip=True).split()) or None
+        doc.pdfs.append((pdf_url, label))
+    if doc.pdfs:
+        doc.pdf_url = doc.pdfs[0][0]
 
     # cross-references
     for rel, attr in (("superseded_by", doc.superseded_by), ("supersedes", doc.supersedes)):
@@ -398,6 +406,13 @@ def persist_doc(conn: sqlite3.Connection, doc: ParsedDoc) -> None:
             "INSERT OR IGNORE INTO document_links(src_document_id, dst_doc_number, relation) "
             "VALUES (?,?,?)",
             (doc_id, num, rel),
+        )
+
+    # all PDF URLs seen on the page
+    for pdf_url, label in doc.pdfs:
+        conn.execute(
+            "INSERT OR REPLACE INTO document_pdfs(document_id, pdf_url, label) VALUES (?,?,?)",
+            (doc_id, pdf_url, label),
         )
 
 
